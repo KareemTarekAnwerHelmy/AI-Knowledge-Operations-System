@@ -1,0 +1,51 @@
+# Environments
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv
+venv/
+ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.next/
+out/
+build/
+dist/
+
+# Docker
+.docker/
+*.log
+
+# Databases / Vector Stores
+pg_data/
+chroma_data/
+upload_data/
+*.db
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project specific scratch files
+backend/scratch_test_hf*.py
+backend/check_hf_*.py
+backend/test_hf_client.py
+scratch/
+test_doc*.txt
