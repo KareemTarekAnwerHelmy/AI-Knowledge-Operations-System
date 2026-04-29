@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.dependencies import get_logger
+from app.core.dependencies import get_logger, rate_limit
 from app.models.document import Document, DocStatus, SourceType
 from app.schemas.document import IngestResponse, IngestSourceRequest
 from app.workers.ingestion_tasks import process_document
@@ -29,6 +29,7 @@ async def ingest_files(
     files: list[UploadFile] = File(..., description="PDF, TXT, MD, or JSON files to ingest"),
     db: Session = Depends(get_db),
     logger: logging.LoggerAdapter = Depends(get_logger),
+    _: None = Depends(rate_limit),
 ):
     """Accept one or more file uploads, create document records, and queue ingestion tasks.
 
@@ -45,7 +46,7 @@ async def ingest_files(
         filename = file.filename or "unnamed"
         suffix = Path(filename).suffix.lower()
 
-        if suffix not in (".pdf", ".txt", ".md", ".json"):
+        if suffix not in (".pdf", ".txt", ".md", ".json", ".docx"):
             errors.append(f"Unsupported file type: {filename}")
             continue
 
@@ -101,9 +102,13 @@ async def ingest_files(
         logger.info(f"Queued ingestion task {task.id} for document {doc_id}")
 
     if errors and not document_ids:
+        # Check if it's primarily a duplicate issue
+        is_duplicate = all("Duplicate file" in e for e in errors)
+        error_msg = "This file is already in your library" if is_duplicate else "All files failed validation"
+        
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"message": "All files failed validation", "errors": errors},
+            detail={"message": error_msg, "errors": errors},
         )
 
     message = f"Queued {len(document_ids)} document(s) for ingestion"
@@ -127,6 +132,7 @@ async def ingest_source(
     request: IngestSourceRequest,
     db: Session = Depends(get_db),
     logger: logging.LoggerAdapter = Depends(get_logger),
+    _: None = Depends(rate_limit),
 ):
     """Accept a URL source, download content, and queue for ingestion."""
     import httpx
@@ -157,7 +163,7 @@ async def ingest_source(
     # Determine file type from URL or content-type
     url_path = Path(request.url.split("?")[0])
     suffix = url_path.suffix.lower() if url_path.suffix else ".txt"
-    if suffix not in (".pdf", ".txt", ".md", ".json"):
+    if suffix not in (".pdf", ".txt", ".md", ".json", ".docx"):
         suffix = ".txt"
 
     if suffix == ".pdf":

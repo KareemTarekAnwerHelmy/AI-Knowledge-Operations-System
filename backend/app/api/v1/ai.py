@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.dependencies import get_logger
+from app.core.dependencies import get_logger, rate_limit
 from app.models.insight import Insight
 from app.schemas.query import QueryRequest, QueryResponse, InsightListResponse, InsightResponse
 from app.services.ai.service import AIQueryService
@@ -25,6 +25,7 @@ async def ai_query(
     request: QueryRequest,
     db: Session = Depends(get_db),
     logger: logging.LoggerAdapter = Depends(get_logger),
+    _: None = Depends(rate_limit),
 ):
     """Execute the full RAG pipeline: rewrite → retrieve → generate cited answer.
 
@@ -56,6 +57,7 @@ async def ai_query_stream(
     request: QueryRequest,
     db: Session = Depends(get_db),
     logger: logging.LoggerAdapter = Depends(get_logger),
+    _: None = Depends(rate_limit),
 ):
     """Execute the RAG pipeline with Server-Sent Events (SSE) streaming.
 
@@ -118,7 +120,13 @@ async def get_insights(
     query = db.query(Insight)
 
     if type_filter:
-        query = query.filter(Insight.type == type_filter)
+        from app.models.insight import InsightType
+        try:
+            # Validate that it's a known type, then use the lowercase value directly
+            target_type = InsightType(type_filter.lower())
+            query = query.filter(Insight.type == target_type.value)
+        except ValueError:
+            return InsightListResponse(insights=[], total=0)
 
     if not include_dismissed:
         query = query.filter(Insight.is_dismissed == False)

@@ -35,6 +35,8 @@ class TextExtractor:
             return TextExtractor._extract_txt(file_path)
         elif suffix == ".json":
             return TextExtractor._extract_json(file_path)
+        elif suffix == ".docx":
+            return TextExtractor._extract_docx(file_path)
         else:
             raise ValueError(f"Unsupported file format: {suffix}")
 
@@ -98,4 +100,21 @@ class TextExtractor:
             raise
 
         logger.info(f"Extracted {len(content)} chars from JSON: {file_path}")
+        return content
+
+    @staticmethod
+    def _extract_docx(file_path: str) -> str:
+        """Extract text from a Word document using python-docx."""
+        from docx import Document as WordDoc
+        try:
+            doc = WordDoc(file_path)
+            full_text = []
+            for para in doc.paragraphs:
+                full_text.append(para.text)
+            content = "\n".join(full_text)
+        except Exception as exc:
+            logger.error(f"Failed to extract DOCX text from {file_path}: {exc}")
+            raise
+
+        logger.info(f"Extracted {len(content)} chars from DOCX: {file_path}")
         return content

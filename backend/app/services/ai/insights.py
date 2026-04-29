@@ -15,19 +15,15 @@ logger = logging.getLogger("aiops")
 
 INSIGHT_SYSTEM_PROMPT = """You are an expert knowledge analyst. Analyze the following document chunks and identify actionable insights.
 
-For each insight, classify it as one of:
-- frequent_issue: A problem or concern that appears repeatedly across documents
-- conflict: Contradictory information found between different sources
-- gap: Missing information or knowledge gaps identified
-- decision: Important decisions or patterns that should be highlighted
-
-Return your analysis as a JSON array of objects with these fields:
-- type: one of "frequent_issue", "conflict", "gap", "decision"
+For each insight, classify it:
+- type: one of "frequent_issue", "conflict", "gap", "decision" (MUST BE LOWERCASE)
 - summary: A clear, actionable 1-2 sentence summary
 - severity: "low", "medium", or "high"
-- evidence: An object with "chunk_ids" (list of relevant chunk indices) and "explanation" (brief explanation)
 
-Return ONLY valid JSON array. No markdown, no explanation outside the JSON."""
+Return your analysis as a JSON array of objects with these fields:
+- evidence: An object with "chunk_ids" (list of relevant chunk indices) and "explanation" (brief explanation)
+  
+Identify ONLY the Top 3 most important insights. Keep summaries very concise (max 15 words). Return ONLY valid JSON array. No markdown, no explanation outside the JSON."""
 
 
 class InsightService:
@@ -53,8 +49,8 @@ class InsightService:
         Returns:
             Number of insights generated.
         """
-        # Fetch recent chunks (we use document created_at since chunks don't have timestamps)
         from app.models.document import Document
+
         cutoff = datetime.utcnow() - timedelta(hours=hours_lookback)
 
         recent_docs = (
@@ -80,13 +76,8 @@ class InsightService:
             logger.info(f"Too few chunks ({len(chunks)}) for meaningful insight generation")
             return 0
 
-        # Build analysis context
         analysis_text = self._build_analysis_context(chunks)
-
-        # Generate insights via LLM
         raw_insights = self._extract_insights(analysis_text)
-
-        # Store insights
         count = self._store_insights(raw_insights)
 
         logger.info(f"Generated {count} new insights from {len(chunks)} chunks")
@@ -95,7 +86,7 @@ class InsightService:
     def _build_analysis_context(self, chunks: list[Chunk]) -> str:
         """Build a text block for the LLM to analyze."""
         parts: list[str] = []
-        for chunk in chunks[:100]:  # Cap at 100 chunks to fit context window
+        for chunk in chunks[:10]:  # Stable limit for free tier
             doc_title = ""
             if chunk.metadata and isinstance(chunk.metadata, dict):
                 doc_title = chunk.metadata.get("document_title", f"Doc #{chunk.doc_id}")
@@ -110,16 +101,16 @@ class InsightService:
         retry=retry_if_exception_type((Exception,)),
     )
     def _extract_insights(self, analysis_text: str) -> list[dict]:
-        """Use GPT-4o to extract insights from chunk text."""
+        """Use the configured LLM to extract insights from chunk text."""
         if self.use_hf:
             response = self.hf_client.chat_completion(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": INSIGHT_SYSTEM_PROMPT},
-                    {"role": "user", "content": analysis_text},
+                    {"role": "user", "content": f"Analysis Context:\n{analysis_text}"},
                 ],
                 temperature=0.3,
-                max_tokens=3000,
+                max_tokens=1000,
             )
         else:
             response = self.client.chat.completions.create(
@@ -129,9 +120,10 @@ class InsightService:
                     {"role": "user", "content": analysis_text},
                 ],
                 temperature=0.3,
-                max_tokens=3000,
+                max_tokens=1000,
             )
 
+        # Single assignment — works for both HF and OpenAI response shapes
         raw = response.choices[0].message.content.strip()
 
         # Strip markdown fences if present
@@ -146,20 +138,25 @@ class InsightService:
                 insights = [insights]
             return insights
         except json.JSONDecodeError as exc:
-            logger.error(f"Failed to parse insights JSON: {exc}")
+            logger.error(f"Failed to parse insights JSON: {exc}\nRaw response: {raw}")
             return []
 
     def _store_insights(self, raw_insights: list[dict]) -> int:
         """Store parsed insights in the database."""
+        valid_types = {t.value for t in InsightType}
         count = 0
+
         for item in raw_insights:
             try:
-                insight_type = item.get("type", "gap")
-                if insight_type not in [t.value for t in InsightType]:
+                # Normalize to lowercase to match the PostgreSQL enum values
+                insight_type = item.get("type", "gap").lower()
+
+                if insight_type not in valid_types:
+                    logger.warning(f"Skipping unknown insight type: {insight_type!r}")
                     continue
 
                 insight = Insight(
-                    type=InsightType(insight_type),
+                    type=insight_type,
                     summary=item.get("summary", "No summary provided"),
                     evidence=item.get("evidence"),
                     severity=item.get("severity", "medium"),

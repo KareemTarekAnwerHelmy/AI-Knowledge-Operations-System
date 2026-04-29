@@ -77,7 +77,11 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: response.statusText }));
-      throw new Error(error.detail || `API Error: ${response.status}`);
+      let errorMessage = error.detail;
+      if (typeof error.detail === 'object' && error.detail !== null) {
+        errorMessage = error.detail.message || JSON.stringify(error.detail);
+      }
+      throw new Error(errorMessage || `API Error: ${response.status}`);
     }
 
     return response.json();
@@ -104,7 +108,11 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: response.statusText }));
-      throw new Error(error.detail || `Upload failed: ${response.status}`);
+      let errorMessage = error.detail;
+      if (typeof error.detail === 'object' && error.detail !== null) {
+        errorMessage = error.detail.message || JSON.stringify(error.detail);
+      }
+      throw new Error(errorMessage || `Upload failed: ${response.status}`);
     }
 
     return response.json();

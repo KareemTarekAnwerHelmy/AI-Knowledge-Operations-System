@@ -5,10 +5,10 @@ import enum
 
 
 class InsightType(str, enum.Enum):
-    FREQUENT_ISSUE = "frequent_issue"
-    CONFLICT = "conflict"
-    GAP = "gap"
-    DECISION = "decision"
+    frequent_issue = "frequent_issue"
+    conflict = "conflict"
+    gap = "gap"
+    decision = "decision"
 
 
 class Insight(Base):

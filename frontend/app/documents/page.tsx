@@ -31,23 +31,42 @@ function StatusBadge({ status }: { status: string }) {
 function UploadDropZone() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const upload = useUploadFiles();
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files).filter(
-      (f) => f.name.endsWith('.pdf') || f.name.endsWith('.txt')
+      (f) => /\.(pdf|txt|md|json|docx)$/i.test(f.name)
     );
-    setSelectedFiles((prev) => [...prev, ...files]);
-  }, []);
+    
+    const duplicates = files.filter(f => selectedFiles.some(s => s.name === f.name && s.size === f.size));
+    if (duplicates.length > 0) {
+      setErrorMsg(`Selection skipped: ${duplicates.map(d => d.name).join(', ')} (already in list)`);
+    } else {
+      setErrorMsg(null);
+    }
+
+    const newFiles = files.filter(f => !selectedFiles.some(s => s.name === f.name && s.size === f.size));
+    setSelectedFiles((prev) => [...prev, ...newFiles]);
+  }, [selectedFiles]);
 
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      setSelectedFiles((prev) => [...prev, ...files]);
+      
+      const duplicates = files.filter(f => selectedFiles.some(s => s.name === f.name && s.size === f.size));
+      if (duplicates.length > 0) {
+        setErrorMsg(`Selection skipped: ${duplicates.map(d => d.name).join(', ')} (already in list)`);
+      } else {
+        setErrorMsg(null);
+      }
+
+      const newFiles = files.filter(f => !selectedFiles.some(s => s.name === f.name && s.size === f.size));
+      setSelectedFiles((prev) => [...prev, ...newFiles]);
     }
-  }, []);
+  }, [selectedFiles]);
 
   const removeFile = (index: number) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
@@ -56,10 +75,16 @@ function UploadDropZone() {
   const handleUpload = async () => {
     if (selectedFiles.length === 0) return;
     try {
+      setErrorMsg(null);
       await upload.mutateAsync(selectedFiles);
       setSelectedFiles([]);
-    } catch {
-      // Error handled by React Query
+    } catch (err: any) {
+      if (err.message.includes('Duplicate file')) {
+        const fileName = err.message.split(': ')[1]?.split(' (')[0] || 'One or more files';
+        setErrorMsg(`"${fileName}" has already been indexed. The contents are identical to a document in your library.`);
+      } else {
+        setErrorMsg(`Upload Failed: ${err.message}`);
+      }
     }
   };
 
@@ -86,14 +111,14 @@ function UploadDropZone() {
             <input
               type="file"
               multiple
-              accept=".pdf,.txt"
+              accept=".pdf,.txt,.md,.json,.docx"
               onChange={handleFileSelect}
               className="hidden"
               id="file-upload-input"
             />
           </label>
         </p>
-        <p className="text-xs text-gray-500">Supports PDF and TXT files</p>
+        <p className="text-xs text-gray-500">Supports PDF, TXT, DOCX, MD, and JSON files</p>
       </div>
 
       {selectedFiles.length > 0 && (
@@ -130,8 +155,11 @@ function UploadDropZone() {
           {upload.isSuccess && (
             <p className="text-xs text-emerald-400 text-center">Files queued for ingestion successfully!</p>
           )}
-          {upload.isError && (
-            <p className="text-xs text-red-400 text-center">{upload.error.message}</p>
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 flex items-start gap-2 animate-shake">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <p className="text-xs text-red-400">{errorMsg}</p>
+            </div>
           )}
         </div>
       )}
