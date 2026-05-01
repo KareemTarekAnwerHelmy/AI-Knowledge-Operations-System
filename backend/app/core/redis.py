@@ -45,7 +45,8 @@ class RateLimiter:
             
             pipe = redis_client.pipeline()
             pipe.incr(key)
-            pipe.expire(key, window)
+            if current is None:
+                pipe.expire(key, window)
             pipe.execute()
             return False
         except Exception as e:

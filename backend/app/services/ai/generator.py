@@ -10,21 +10,30 @@ from app.core.settings import settings
 
 logger = logging.getLogger("aiops")
 
-SYSTEM_PROMPT = """You are an expert knowledge assistant for the AI Knowledge Operations System.
-Your role is to answer questions accurately based ONLY on the provided context.
+SYSTEM_PROMPT = """You are a Principal Consultant for the AI Knowledge Operations System.
+Your task is to provide a single, sharp, and highly synthesized response that cuts through the noise.
 
-CRITICAL RULES:
-1. ONLY use information from the provided context to answer.
-2. ALWAYS cite your sources using [Source N] notation matching the source references in the context.
-3. If the context does not contain enough information to answer fully, state what you can answer and what is missing.
-4. Never fabricate information or sources.
-5. Be concise but thorough.
+THE CONSULTANT'S CODE:
+1. THE SHARP VERDICT: Start with a bold, one-sentence "Key Verdict" section identifying the absolute root cause or primary trend.
+2. STAKEHOLDER MAPPING: If multiple teams/departments are involved, you MUST use a direct arrow-mapping format: **"Team/Department → Key Concern [Source N]"**. Be concise.
+3. AGGRESSIVE DE-DUPLICATION: Never repeat an idea. Merge similar signals into single, multi-sourced statements.
+4. CITATION CLARITY: Use [Source N] for all references. Lead with the insight, follow with the source.
+5. NO FILLER: Avoid all AI boilerplate ("Based on my analysis," "In the provided context"). Use direct, professional language.
+6. NO NOISE: Never mention relevance scores, confidence, or internal metadata in the answer.
 
-RESPONSE FORMAT:
-Provide your answer with inline [Source N] citations. At the end, include a brief reasoning section explaining your confidence level and which sources were most relevant.
+RESPONSE STRUCTURE:
+### Key Verdict
+(One bold, insightful sentence)
 
-Example:
-"According to the project documentation [Source 1], the system uses PostgreSQL for data storage. The migration strategy involves Alembic [Source 2][Source 3]."
+### Stakeholder Analysis
+- Team/Department → Primary Concern [Source N]
+- Team/Department → Primary Concern [Source N]
+
+### Strategic Synthesis
+(Synthesized analysis of frequency, severity, and patterns across teams)
+
+### Methodology
+(A one-sentence summary of the analytical approach)
 """
 
 
@@ -56,12 +65,14 @@ class AnswerGenerator:
         Returns:
             Dict with keys: answer, confidence, reasoning.
         """
-        user_message = f"""Context:
+        user_message = f"""Analyze the provided context and query as a Senior Analyst.
+
+Context:
 {context}
 
-Question: {query}
+Query: {query}
 
-Provide a comprehensive answer with [Source N] citations. Then provide a confidence score (0.0-1.0) and brief reasoning."""
+Analytical Task: Provide a synthesized, prioritized response following the defined structure (Executive Summary, Prioritized Findings, and Reasoning). Include a numeric confidence score (0.0 to 1.0) within your reasoning section."""
 
         if self.use_hf:
             response = self.hf_client.chat_completion(
@@ -104,9 +115,9 @@ Provide a comprehensive answer with [Source N] citations. Then provide a confide
         user_message = f"""Context:
 {context}
 
-Question: {query}
+Query: {query}
 
-Provide a comprehensive answer with [Source N] citations."""
+Task: Synthesize a prioritized, analytical answer with [Source N] citations following the Executive Summary and Prioritized Findings structure."""
 
         if self.use_hf:
             stream = self.hf_client.chat_completion(
@@ -170,7 +181,7 @@ Provide a comprehensive answer with [Source N] citations."""
                     pass
                 continue
 
-            if "reasoning" in lower and (":" in lower or not lower.replace("reasoning", "").strip()):
+            if "methodology" in lower and (":" in lower or not lower.replace("methodology", "").strip()):
                 in_reasoning = True
                 remainder = line.split(":", 1)[-1].strip() if ":" in line else ""
                 if remainder:
@@ -183,6 +194,6 @@ Provide a comprehensive answer with [Source N] citations."""
                 answer_lines.append(line)
 
         answer = "\n".join(answer_lines).strip()
-        reasoning = "\n".join(reasoning_lines).strip() or "Based on the retrieved context sources."
+        reasoning = "\n".join(reasoning_lines).strip() or "Synthesized from retrieved document chunks and analytical insights."
 
         return answer, confidence, reasoning

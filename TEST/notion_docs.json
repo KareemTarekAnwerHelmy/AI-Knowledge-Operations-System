@@ -1,0 +1,32 @@
+[
+    {
+        "title": "Pricing Strategy",
+        "content": "We aim to balance growth and profitability. Pricing increases should be gradual.",
+        "tags": [
+            "pricing",
+            "strategy"
+        ]
+    },
+    {
+        "title": "Customer Feedback",
+        "content": "Users are sensitive to sudden price increases. Complaints increased after rollout.",
+        "tags": [
+            "feedback",
+            "support"
+        ]
+    },
+    {
+        "title": "Revenue Report",
+        "content": "Revenue increased by 12% after pricing changes.",
+        "tags": [
+            "finance"
+        ]
+    },
+    {
+        "title": "Churn Analysis",
+        "content": "Churn increased slightly in price-sensitive regions.",
+        "tags": [
+            "analytics"
+        ]
+    }
+]

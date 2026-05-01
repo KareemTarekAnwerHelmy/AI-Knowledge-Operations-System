@@ -84,11 +84,15 @@ class TextExtractor:
             # Simple heuristic: dump as formatted string, or extract text fields
             # For RAG, a formatted JSON string is often acceptable, but flattening is better.
             if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict):
-                # Simulated slack messages
+                # Simulated slack/notion messages or general list of objects
                 lines = []
                 for item in data:
-                    user = item.get("user", item.get("author", "Unknown"))
-                    text = item.get("text", item.get("content", ""))
+                    # Look for common user fields
+                    user = item.get("user", item.get("author", item.get("sender", "Unknown")))
+                    
+                    # Look for common text content fields
+                    text = item.get("text", item.get("content", item.get("message", item.get("body", ""))))
+                    
                     if text:
                         lines.append(f"{user}: {text}")
                 content = "\n".join(lines)

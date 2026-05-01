@@ -5,7 +5,7 @@ export interface Document {
   title: string;
   source_type: string;
   file_path: string;
-  status: 'pending' | 'processing' | 'done' | 'failed';
+  status: 'pending' | 'processing' | 'done' | 'failed' | 'archived';
   checksum: string;
   metadata: Record<string, unknown> | null;
   created_at: string;
@@ -96,6 +96,20 @@ class ApiClient {
 
   async getDocument(id: number): Promise<Document> {
     return this.request<Document>(`/api/docs/${id}`);
+  }
+
+  async deleteDocument(id: number): Promise<{ message: string; document_id: number }> {
+    return this.request(`/api/docs/${id}`, { method: 'DELETE' });
+  }
+
+  async deleteAllDocuments(status?: string): Promise<{ message: string; deleted_count: number }> {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    return this.request(`/api/docs/all?${params}`, { method: 'DELETE' });
+  }
+
+  async archiveDocument(id: number): Promise<{ message: string; document_id: number; status: string }> {
+    return this.request(`/api/docs/${id}/archive`, { method: 'PATCH' });
   }
 
   // Ingestion

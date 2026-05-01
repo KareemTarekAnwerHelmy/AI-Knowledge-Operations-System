@@ -10,15 +10,28 @@ import {
   Loader2,
   File,
   X,
+  Trash2,
+  Archive,
+  MoreVertical,
+  ShieldAlert,
 } from 'lucide-react';
-import { useDocuments, useUploadFiles } from '@/hooks/useDocuments';
+import {
+  useDocuments,
+  useUploadFiles,
+  useDeleteDocument,
+  useDeleteAllDocuments,
+  useArchiveDocument,
+} from '@/hooks/useDocuments';
+
+// ─── Status badge ─────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
   const config: Record<string, { className: string; icon: React.ReactNode; label: string }> = {
-    done: { className: 'badge-success', icon: <CheckCircle className="w-3 h-3" />, label: 'Done' },
+    done:       { className: 'badge-success', icon: <CheckCircle className="w-3 h-3" />, label: 'Done' },
     processing: { className: 'badge-warning', icon: <Loader2 className="w-3 h-3 animate-spin" />, label: 'Processing' },
-    pending: { className: 'badge-info', icon: <Clock className="w-3 h-3" />, label: 'Pending' },
-    failed: { className: 'badge-error', icon: <AlertCircle className="w-3 h-3" />, label: 'Failed' },
+    pending:    { className: 'badge-info',    icon: <Clock className="w-3 h-3" />,        label: 'Pending' },
+    failed:     { className: 'badge-error',   icon: <AlertCircle className="w-3 h-3" />,  label: 'Failed' },
+    archived:   { className: 'badge-neutral', icon: <Archive className="w-3 h-3" />,       label: 'Archived' },
   };
   const c = config[status] || config.pending;
   return (
@@ -27,6 +40,136 @@ function StatusBadge({ status }: { status: string }) {
     </span>
   );
 }
+
+// ─── Confirmation modal ───────────────────────────────────────────────────────
+
+interface ConfirmModalProps {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+function ConfirmModal({
+  open,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  danger = false,
+  loading = false,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={onCancel}
+      />
+      {/* Panel */}
+      <div className="relative z-10 w-full max-w-md mx-4 glass-panel p-6 animate-fade-in shadow-2xl">
+        <div className="flex items-start gap-4 mb-5">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              danger ? 'bg-red-500/15 border border-red-500/30' : 'bg-brand-500/15 border border-brand-500/30'
+            }`}
+          >
+            <ShieldAlert className={`w-5 h-5 ${danger ? 'text-red-400' : 'text-brand-400'}`} />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-gray-100 mb-1">{title}</h3>
+            <p className="text-sm text-gray-400 leading-relaxed">{description}</p>
+          </div>
+        </div>
+        <div className="flex gap-3 justify-end">
+          <button
+            id="modal-cancel-btn"
+            onClick={onCancel}
+            disabled={loading}
+            className="btn-secondary text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            id="modal-confirm-btn"
+            onClick={onConfirm}
+            disabled={loading}
+            className={`text-sm font-medium px-4 py-2 rounded-xl transition-all flex items-center gap-2 ${
+              danger
+                ? 'bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-300 hover:text-red-200'
+                : 'btn-primary'
+            }`}
+          >
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Row action menu ──────────────────────────────────────────────────────────
+
+interface RowActionsProps {
+  docId: number;
+  docTitle: string;
+  docStatus: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onArchive: () => void;
+  onDelete: () => void;
+}
+
+function RowActions({ docId, docTitle, docStatus, isOpen, onToggle, onClose, onArchive, onDelete }: RowActionsProps) {
+  return (
+    <div className="relative">
+      <button
+        id={`doc-actions-btn-${docId}`}
+        onClick={onToggle}
+        className="p-1.5 rounded-lg text-gray-500 hover:text-gray-200 hover:bg-white/5 transition-all"
+      >
+        <MoreVertical className="w-4 h-4" />
+      </button>
+
+      {isOpen && (
+        <>
+          {/* Click-away layer */}
+          <div className="fixed inset-0 z-10" onClick={onClose} />
+          <div className="absolute right-0 top-8 z-20 min-w-[160px] glass-panel py-1.5 shadow-xl animate-fade-in">
+            {docStatus !== 'archived' && (
+              <button
+                id={`doc-archive-btn-${docId}`}
+                onClick={() => { onClose(); onArchive(); }}
+                className="w-full text-left px-3 py-2 text-sm text-gray-300 hover:text-gray-100 hover:bg-white/5 flex items-center gap-2.5 transition-colors"
+              >
+                <Archive className="w-3.5 h-3.5 text-amber-400" />
+                Archive
+              </button>
+            )}
+            <button
+              id={`doc-delete-btn-${docId}`}
+              onClick={() => { onClose(); onDelete(); }}
+              className="w-full text-left px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/5 flex items-center gap-2.5 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── Upload drop zone ─────────────────────────────────────────────────────────
 
 function UploadDropZone() {
   const [isDragging, setIsDragging] = useState(false);
@@ -40,7 +183,7 @@ function UploadDropZone() {
     const files = Array.from(e.dataTransfer.files).filter(
       (f) => /\.(pdf|txt|md|json|docx)$/i.test(f.name)
     );
-    
+
     const duplicates = files.filter(f => selectedFiles.some(s => s.name === f.name && s.size === f.size));
     if (duplicates.length > 0) {
       setErrorMsg(`Selection skipped: ${duplicates.map(d => d.name).join(', ')} (already in list)`);
@@ -55,7 +198,7 @@ function UploadDropZone() {
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      
+
       const duplicates = files.filter(f => selectedFiles.some(s => s.name === f.name && s.size === f.size));
       if (duplicates.length > 0) {
         setErrorMsg(`Selection skipped: ${duplicates.map(d => d.name).join(', ')} (already in list)`);
@@ -91,10 +234,7 @@ function UploadDropZone() {
   return (
     <div className="space-y-4">
       <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={`border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-300 ${
@@ -105,7 +245,7 @@ function UploadDropZone() {
       >
         <Upload className={`w-10 h-10 mx-auto mb-3 ${isDragging ? 'text-brand-400' : 'text-gray-600'}`} />
         <p className="text-sm text-gray-300 mb-1">
-          Drag & drop files here, or{' '}
+          Drag &amp; drop files here, or{' '}
           <label className="text-brand-400 hover:text-brand-300 cursor-pointer underline">
             browse
             <input
@@ -143,13 +283,9 @@ function UploadDropZone() {
             className="btn-primary w-full flex items-center justify-center gap-2"
           >
             {upload.isPending ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Uploading...
-              </>
+              <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
             ) : (
-              <>
-                <Upload className="w-4 h-4" /> Upload {selectedFiles.length} file{selectedFiles.length > 1 ? 's' : ''}
-              </>
+              <><Upload className="w-4 h-4" /> Upload {selectedFiles.length} file{selectedFiles.length > 1 ? 's' : ''}</>
             )}
           </button>
           {upload.isSuccess && (
@@ -167,15 +303,43 @@ function UploadDropZone() {
   );
 }
 
+// ─── Main page ────────────────────────────────────────────────────────────────
+
 export default function DocumentsPage() {
-  const [page, setPage] = useState(1);
+  const [page, setPage]               = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery]   = useState('');
+  const [deleteAllModal, setDeleteAllModal] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  const [deleteDocModal, setDeleteDocModal] = useState<{ id: number, title: string } | null>(null);
+  const [archiveDocModal, setArchiveDocModal] = useState<{ id: number, title: string } | null>(null);
+
   const { data, isLoading, error } = useDocuments(page, 20, statusFilter || undefined);
-  
-  const filteredDocs = data?.documents.filter(doc => 
+  const deleteAll = useDeleteAllDocuments();
+  const deleteDoc = useDeleteDocument();
+  const archiveDoc = useArchiveDocument();
+
+  const filteredDocs = data?.documents.filter(doc =>
     doc.title.toLowerCase().includes(searchQuery.toLowerCase())
   ) || [];
+
+  const handleDeleteAll = async () => {
+    await deleteAll.mutateAsync(statusFilter || undefined);
+    setDeleteAllModal(false);
+    setPage(1);
+  };
+
+  const handleDeleteDoc = async () => {
+    if (!deleteDocModal) return;
+    await deleteDoc.mutateAsync(deleteDocModal.id);
+    setDeleteDocModal(null);
+  };
+
+  const handleArchiveDoc = async () => {
+    if (!archiveDocModal) return;
+    await archiveDoc.mutateAsync(archiveDocModal.id);
+    setArchiveDocModal(null);
+  };
 
   return (
     <div className="min-h-screen p-8">
@@ -194,30 +358,48 @@ export default function DocumentsPage() {
 
       {/* Document List */}
       <div className="glass-panel p-6 animate-slide-up" style={{ animationDelay: '100ms' }}>
-        <div className="flex items-center justify-between mb-4">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="text-sm font-semibold text-gray-200 flex items-center gap-2">
             <FileText className="w-4 h-4 text-brand-400" /> Documents
             {data && <span className="badge-neutral ml-2">{data.total} total</span>}
           </h2>
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="input-field py-1.5 px-3 text-xs w-auto bg-surface-800/50"
-          >
-            <option value="">All Statuses</option>
-            <option value="done">Done</option>
-            <option value="pending">Pending</option>
-            <option value="processing">Processing</option>
-            <option value="failed">Failed</option>
-          </select>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Status filter */}
+            <select
+              id="status-filter-select"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+              className="input-field py-1.5 px-3 text-xs w-auto bg-surface-800/50"
+            >
+              <option value="">All Statuses</option>
+              <option value="done">Done</option>
+              <option value="pending">Pending</option>
+              <option value="processing">Processing</option>
+              <option value="failed">Failed</option>
+              <option value="archived">Archived</option>
+            </select>
+
+            {/* Delete all button */}
+            {data && data.total > 0 && (
+              <button
+                id="delete-all-btn"
+                onClick={() => setDeleteAllModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl border border-red-500/30 text-red-400 hover:text-red-300 hover:bg-red-500/10 hover:border-red-500/50 transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {statusFilter ? `Delete ${statusFilter}` : 'Delete All'}
+              </button>
+            )}
+          </div>
         </div>
 
+        {/* Search */}
         <div className="mb-4">
           <input
             type="text"
+            id="document-search-input"
             placeholder="Search documents by title..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -225,6 +407,7 @@ export default function DocumentsPage() {
           />
         </div>
 
+        {/* Loading skeletons */}
         {isLoading && (
           <div className="space-y-3">
             {[1, 2, 3].map((i) => (
@@ -233,12 +416,14 @@ export default function DocumentsPage() {
           </div>
         )}
 
+        {/* Error */}
         {error && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
             Failed to load documents: {error.message}
           </div>
         )}
 
+        {/* Empty state */}
         {data && filteredDocs.length === 0 && !isLoading && (
           <div className="text-center py-12 text-gray-500">
             <FileText className="w-12 h-12 mx-auto mb-3 text-gray-700" />
@@ -246,23 +431,43 @@ export default function DocumentsPage() {
           </div>
         )}
 
+        {/* Document rows */}
         {data && filteredDocs.length > 0 && (
           <div className="space-y-2">
             {filteredDocs.map((doc) => (
-              <div key={doc.id} className="glass-card p-4 flex items-center justify-between hover:border-white/10 transition-all">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-surface-800 flex items-center justify-center border border-white/5">
+              <div
+                key={doc.id}
+                id={`doc-row-${doc.id}`}
+                className={`glass-card p-4 flex items-center justify-between hover:border-white/10 transition-all group ${
+                  openDropdownId === doc.id ? 'relative z-50' : 'relative z-10'
+                }`}
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 rounded-lg bg-surface-800 flex items-center justify-center border border-white/5 shrink-0">
                     <FileText className="w-5 h-5 text-brand-400" />
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-200">{doc.title}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-200 truncate">{doc.title}</p>
                     <p className="text-[10px] text-gray-500">
-                      {doc.source_type.toUpperCase()} • {doc.chunk_count} chunks •{' '}
+                      {doc.source_type.toUpperCase()} &bull; {doc.chunk_count} chunks &bull;{' '}
                       {new Date(doc.created_at).toLocaleDateString()}
                     </p>
                   </div>
                 </div>
-                <StatusBadge status={doc.status} />
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <StatusBadge status={doc.status} />
+                  <RowActions 
+                    docId={doc.id} 
+                    docTitle={doc.title} 
+                    docStatus={doc.status} 
+                    isOpen={openDropdownId === doc.id}
+                    onToggle={() => setOpenDropdownId(openDropdownId === doc.id ? null : doc.id)}
+                    onClose={() => setOpenDropdownId(null)}
+                    onArchive={() => setArchiveDocModal({ id: doc.id, title: doc.title })}
+                    onDelete={() => setDeleteDocModal({ id: doc.id, title: doc.title })}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -291,6 +496,45 @@ export default function DocumentsPage() {
           </div>
         )}
       </div>
+
+      {/* Delete All confirmation modal */}
+      <ConfirmModal
+        open={deleteAllModal}
+        title={statusFilter ? `Delete All "${statusFilter}" Documents` : 'Delete All Documents'}
+        description={
+          statusFilter
+            ? `All documents with status "${statusFilter}" will be permanently removed from the library and vector store. This action cannot be undone.`
+            : 'Every document in the library will be permanently removed from the database and vector store. This action cannot be undone.'
+        }
+        confirmLabel="Yes, Delete All"
+        danger
+        loading={deleteAll.isPending}
+        onConfirm={handleDeleteAll}
+        onCancel={() => setDeleteAllModal(false)}
+      />
+
+      {/* Per-document delete confirm */}
+      <ConfirmModal
+        open={!!deleteDocModal}
+        title="Delete Document"
+        description={`"${deleteDocModal?.title}" will be permanently removed from the library and vector store. This action cannot be undone.`}
+        confirmLabel="Delete"
+        danger
+        loading={deleteDoc.isPending}
+        onConfirm={handleDeleteDoc}
+        onCancel={() => setDeleteDocModal(null)}
+      />
+
+      {/* Per-document archive confirm */}
+      <ConfirmModal
+        open={!!archiveDocModal}
+        title="Archive Document"
+        description={`"${archiveDocModal?.title}" will be moved to the archive. It will remain in the database but hidden from the default view.`}
+        confirmLabel="Archive"
+        loading={archiveDoc.isPending}
+        onConfirm={handleArchiveDoc}
+        onCancel={() => setArchiveDocModal(null)}
+      />
     </div>
   );
 }

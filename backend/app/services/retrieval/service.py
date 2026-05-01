@@ -58,18 +58,41 @@ class RetrievalService:
             top_k=top_k,
         )
 
-        # Enrich results with chunk metadata from DB if missing
+        # Enrich and VERIFY results (filter out orphaned vectors from ChromaDB)
+        verified_results = []
         for result in fused_results:
-            if "chunk_id" not in result and "chroma_id" in result:
-                from app.models.chunk import Chunk
-                chunk = self.db.query(Chunk).filter(Chunk.chroma_id == result["chroma_id"]).first()
-                if chunk:
-                    result["chunk_id"] = chunk.id
-                    result["doc_id"] = chunk.doc_id
-                    result["chunk_index"] = chunk.chunk_index
-                    result["token_count"] = chunk.token_count
-                    if chunk.metadata and "document_title" in chunk.metadata:
-                        result["document_title"] = chunk.metadata["document_title"]
+            chroma_id = result.get("chroma_id")
+            if not chroma_id:
+                continue
 
-        logger.info(f"Hybrid retrieval returned {len(fused_results)} results")
-        return fused_results
+            from app.models.chunk import Chunk
+            from app.models.document import Document
+            
+            # Fetch the actual chunk record from DB to verify it hasn't been deleted
+            chunk = (
+                self.db.query(Chunk)
+                .filter(Chunk.chroma_id == chroma_id)
+                .first()
+            )
+            
+            if chunk:
+                # Enrich with fresh metadata from DB
+                result["chunk_id"] = chunk.id
+                result["doc_id"] = chunk.doc_id
+                result["chunk_index"] = chunk.chunk_index
+                result["token_count"] = chunk.token_count
+                
+                # Get the most accurate title
+                if chunk.extra_metadata and "document_title" in chunk.extra_metadata:
+                    result["document_title"] = chunk.extra_metadata["document_title"]
+                elif chunk.document:
+                    result["document_title"] = chunk.document.title
+                else:
+                    result["document_title"] = "Untitled Document"
+                
+                verified_results.append(result)
+            else:
+                logger.warning(f"Skipping orphaned vector in ChromaDB: {chroma_id}")
+
+        logger.info(f"Hybrid retrieval returned {len(verified_results)} verified results")
+        return verified_results

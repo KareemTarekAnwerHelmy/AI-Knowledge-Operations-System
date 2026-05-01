@@ -15,6 +15,7 @@ class DocStatus(str, Enum):
     processing = "processing"
     done = "done"
     failed = "failed"
+    archived = "archived"
 
 
 class DocumentBase(BaseModel):
@@ -60,3 +61,19 @@ class IngestSourceRequest(BaseModel):
     url: str = Field(..., description="URL of the source to ingest")
     title: Optional[str] = Field(None, description="Optional title override")
     metadata: Optional[dict] = None
+
+
+class DeleteResponse(BaseModel):
+    message: str
+    document_id: int
+
+
+class BulkDeleteResponse(BaseModel):
+    message: str
+    deleted_count: int
+
+
+class ArchiveResponse(BaseModel):
+    message: str
+    document_id: int
+    status: str

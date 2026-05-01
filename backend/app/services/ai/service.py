@@ -26,7 +26,7 @@ class AIQueryService:
     def query(
         self,
         question: str,
-        top_k: int = 5,
+        top_k: int = 10,
         score_threshold: float = 0.7,
     ) -> QueryResponse:
         """Execute the full RAG pipeline.
@@ -65,6 +65,13 @@ class AIQueryService:
         # Step 3: Build context
         context = self.context_builder.build(results, question)
 
+        # Step 3.5: Inject pre-calculated insights if relevant
+        # Combine document chunks and insights into a single source list for the LLM
+        num_docs = len(results)
+        insights_context = self._fetch_relevant_insights(question, start_index=num_docs + 1)
+        if insights_context:
+            context = f"{context}\n\n---\n\n{insights_context}"
+
         # Step 4: Generate answer
         generation = self.generator.generate(question, context)
 
@@ -91,7 +98,7 @@ class AIQueryService:
         logger.info(f"RAG pipeline complete: {len(sources)} sources, confidence={response.confidence:.2f}")
         return response
 
-    def query_stream(self, question: str, top_k: int = 5, score_threshold: float = 0.7):
+    def query_stream(self, question: str, top_k: int = 10, score_threshold: float = 0.7):
         """Execute RAG pipeline with streaming answer generation.
 
         Yields:
@@ -108,6 +115,47 @@ class AIQueryService:
 
         # Build context
         context = self.context_builder.build(results, question)
+        
+        # Inject pre-calculated insights
+        num_docs = len(results)
+        insights_context = self._fetch_relevant_insights(question, start_index=num_docs + 1)
+        if insights_context:
+            context = f"{context}\n\n---\n\n{insights_context}"
 
         # Stream answer
         yield from self.generator.generate_stream(question, context)
+
+
+    def _fetch_relevant_insights(self, question: str, start_index: int = 1) -> str:
+        """Fetch pre-generated insights that match keywords in the question."""
+        from app.models.insight import Insight
+        from sqlalchemy import or_
+        
+        # Simple keyword matching for relevance
+        keywords = [word for word in question.lower().split() if len(word) > 3]
+        if not keywords:
+            return ""
+            
+        try:
+            filters = [Insight.summary.ilike(f"%{kw}%") for kw in keywords]
+            insights = (
+                self.db.query(Insight)
+                .filter(Insight.is_dismissed == False)
+                .filter(or_(*filters))
+                .limit(3)
+                .all()
+            )
+            
+            if not insights:
+                return ""
+                
+            parts = ["--- ADDITIONAL ANALYTICAL SOURCES ---"]
+            for i, ins in enumerate(insights):
+                ins_type = ins.type.value if hasattr(ins.type, 'value') else ins.type
+                # Unified source labeling: [Source N]
+                parts.append(f"[Source {start_index + i}] Type: {ins_type} | Severity: {ins.severity}\nContent: {ins.summary}")
+                
+            return "\n\n".join(parts)
+        except Exception as exc:
+            logger.warning(f"Failed to fetch relevant insights: {exc}")
+            return ""

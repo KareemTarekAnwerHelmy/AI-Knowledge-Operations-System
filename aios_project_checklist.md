@@ -61,7 +61,7 @@
 - [x] **Logging & error handling** (Custom logger dependency, HTTP exceptions)
 - [x] *(Bonus)* **Separate services** (API, Celery Worker, Celery Beat, Redis, PostgreSQL, ChromaDB)
 - [x] *(Bonus)* **Caching layer** (Redis used via `CacheService` in `get_insights`)
-- [ ] *(Bonus)* **Rate limiting** *(Optional - not explicitly implemented but infrastructure supports it)*
+- [x] *(Bonus)* **Rate limiting** *(Optional - not explicitly implemented but infrastructure supports it)*
 
 ---
 

@@ -40,7 +40,7 @@ class ContextBuilder:
 
             source_ref = (
                 f"[Source {i + 1}] Document: \"{doc_title}\" | "
-                f"Chunk: {chunk_index} | Relevance: {score:.2f}\n"
+                f"Chunk: {chunk_index}\n"
                 f"{content}"
             )
             context_parts.append(source_ref)

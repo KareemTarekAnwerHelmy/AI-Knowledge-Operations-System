@@ -1,0 +1,38 @@
+[
+  {
+    "channel": "product",
+    "user": "ahmed",
+    "message": "We should increase pricing next month",
+    "timestamp": "2026-04-05T10:00:00"
+  },
+  {
+    "channel": "support",
+    "user": "sara",
+    "message": "Users are complaining heavily about pricing",
+    "timestamp": "2026-04-10T12:30:00"
+  },
+  {
+    "channel": "finance",
+    "user": "mohamed",
+    "message": "Revenue increased after pricing update",
+    "timestamp": "2026-04-20T09:00:00"
+  },
+  {
+    "channel": "engineering",
+    "user": "youssef",
+    "message": "Bug in discount calculation service",
+    "timestamp": "2026-04-18T11:20:00"
+  },
+  {
+    "channel": "support",
+    "user": "fatma",
+    "message": "Churn is increasing بسبب السعر",
+    "timestamp": "2026-04-22T14:00:00"
+  },
+  {
+    "channel": "product",
+    "user": "ahmed",
+    "message": "We need A/B testing for pricing",
+    "timestamp": "2026-04-23T10:10:00"
+  }
+]

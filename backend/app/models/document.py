@@ -16,6 +16,7 @@ class DocStatus(str, enum.Enum):
     processing = "processing"
     done = "done"
     failed = "failed"
+    archived = "archived"
 
 
 class Document(Base):

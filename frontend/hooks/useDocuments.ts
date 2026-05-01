@@ -29,3 +29,36 @@ export function useUploadFiles() {
     },
   });
 }
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ message: string; document_id: number }, Error, number>({
+    mutationFn: (id) => api.deleteDocument(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
+    },
+  });
+}
+
+export function useDeleteAllDocuments() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ message: string; deleted_count: number }, Error, string | undefined>({
+    mutationFn: (statusFilter) => api.deleteAllDocuments(statusFilter),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
+    },
+  });
+}
+
+export function useArchiveDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation<{ message: string; document_id: number; status: string }, Error, number>({
+    mutationFn: (id) => api.archiveDocument(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
+    },
+  });
+}
